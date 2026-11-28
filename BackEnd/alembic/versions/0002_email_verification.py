@@ -14,14 +14,27 @@ branch_labels = None
 depends_on = None
 
 
+def _existing_columns() -> set:
+    inspector = sa.inspect(op.get_bind())
+    return {col["name"] for col in inspector.get_columns("users")}
+
+
 def upgrade() -> None:
-    op.add_column("users", sa.Column("verification_code", sa.String(), nullable=True))
-    op.add_column(
-        "users",
-        sa.Column("verification_code_expires_at", sa.DateTime(timezone=True), nullable=True),
-    )
+    # 0001_init cədvəlləri hazırkı models.py-dan yaradır, ona görə təzə bazada
+    # bu sütunlar artıq mövcud ola bilər. Yalnız çatışmayanı əlavə edirik.
+    existing = _existing_columns()
+    if "verification_code" not in existing:
+        op.add_column("users", sa.Column("verification_code", sa.String(), nullable=True))
+    if "verification_code_expires_at" not in existing:
+        op.add_column(
+            "users",
+            sa.Column("verification_code_expires_at", sa.DateTime(timezone=True), nullable=True),
+        )
 
 
 def downgrade() -> None:
-    op.drop_column("users", "verification_code_expires_at")
-    op.drop_column("users", "verification_code")
+    existing = _existing_columns()
+    if "verification_code_expires_at" in existing:
+        op.drop_column("users", "verification_code_expires_at")
+    if "verification_code" in existing:
+        op.drop_column("users", "verification_code")
